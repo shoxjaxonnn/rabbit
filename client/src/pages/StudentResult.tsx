@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, Target } from 'lucide-react'
 import { Card, MasteryPill, cx } from '../components/ui'
-import { masteryGrid, sampleInterview, sampleResult, topics } from '../data/mock'
+import { topics } from '../data/mock'
+import { useResultData } from '../lib/useResult'
 
 const WHY: Record<string, string> = {
   gap: "Hali tushunchani to'liq o'zlashtirmagansiz",
@@ -26,7 +27,8 @@ function Bar({ label, value }: { label: string; value: number }) {
 export default function StudentResult() {
   const [open, setOpen] = useState(false)
   const [openQ, setOpenQ] = useState<number | null>(null)
-  const grid = masteryGrid.s2
+  const [params] = useSearchParams()
+  const { sampleResult, sampleInterview, grid, live } = useResultData('s2', params.get('id'))
   const strong = topics.filter((t) => grid[t.id] === 'mastered')
   const work = topics.filter((t) => grid[t.id] === 'gap' || grid[t.id] === 'partial')
 
@@ -38,7 +40,7 @@ export default function StudentResult() {
 
       <header>
         <h1 className="text-[22px] font-semibold tracking-tight text-ink">{sampleResult.subject}</h1>
-        <p className="mt-1 text-[13.5px] text-ink-3">{sampleResult.date} · Bilimingiz ancha yaxshi, mana batafsil.</p>
+        <p className="mt-1 text-[13.5px] text-ink-3">{sampleResult.date} · {live ? "AI intervyu natijasi" : "Namuna natija"}</p>
       </header>
 
       <Card>

@@ -2,6 +2,7 @@ import { CheckCircle2, FileText, Loader2, Sparkles, Trash2, Upload, X, BookOpen 
 import { useMemo, useState } from 'react'
 import { Button, Card, PageHeader, cx } from '../components/ui'
 import { topics as mockTopics, type Topic } from '../data/mock'
+import { api } from '../lib/api'
 
 interface Subj { id: string; name: string; note: string; ready: boolean }
 const SUBJECTS: Subj[] = [
@@ -78,6 +79,9 @@ export default function Subjects() {
   const [text, setText] = useState('')
   const [fileName, setFileName] = useState<string | null>(null)
   const [draft, setDraft] = useState<Topic[]>([])
+  const [qCount, setQCount] = useState(0)
+  const [err, setErr] = useState<string | null>(null)
+  const [fileText, setFileText] = useState('')
 
   const subj = SUBJECTS.find((s) => s.id === active) ?? SUBJECTS[0]
   const nameOf = (id: string) => draft.find((t) => t.id === id)?.name ?? id
@@ -85,9 +89,25 @@ export default function Subjects() {
 
   const select = (id: string) => { setActive(id); setPhase('idle'); setFileName(null); setText('') }
 
-  const analyze = () => {
+  const analyze = async () => {
+    const source = paste ? text : fileText
+    setErr(null)
+    if (!source.trim()) { setErr("PDF matnini o'qib bo'lmadi — sillabus matnini \"Matnni joylashtirish\" orqali kiriting."); return }
     setPhase('loading')
-    window.setTimeout(() => { setDraft(mockTopics.map((t) => ({ ...t, prereq: [...t.prereq] }))); setPhase('review') }, 1500)
+    try {
+      const r = await api.parseSyllabus(source)
+      const ids = new Map(r.topics.map((t, i) => [t.name, `n${i + 1}`]))
+      setDraft(r.topics.map((t, i) => ({ id: `n${i + 1}`, name: t.name, order: i + 1, prereq: t.prereq.map((p) => ids.get(p)!).filter(Boolean) })))
+      setQCount(r.questions.length)
+      setPhase('review')
+    } catch (e) {
+      setErr((e as Error).message)
+      setPhase('idle')
+    }
+  }
+  const onFile = async (f: File | undefined) => {
+    setFileName(f?.name ?? null)
+    setFileText(f && (f.type.startsWith('text') || f.name.endsWith('.txt')) ? await f.text() : '')
   }
   const cancel = () => { setPhase('idle'); setDraft([]) }
   const remove = (id: string) => setDraft((d) => d.filter((t) => t.id !== id).map((t) => ({ ...t, prereq: t.prereq.filter((p) => p !== id) })))
@@ -142,7 +162,7 @@ export default function Subjects() {
             <Card
               pad={false}
               title="Taklif qilingan mavzular"
-              action={<span className="tnum text-[12.5px] text-ink-3">{draft.length} mavzu · 14 savol taklif qilindi</span>}
+              action={<span className="tnum text-[12.5px] text-ink-3">{draft.length} mavzu · {qCount} savol taklif qilindi</span>}
             >
               {draft.length === 0 ? (
                 <div className="px-5 py-10 text-center text-[13.5px] text-ink-3">Barcha mavzular olib tashlandi.</div>
@@ -194,14 +214,15 @@ export default function Subjects() {
                 />
               ) : (
                 <label className="flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border border-dashed border-line bg-ground/60 px-4 py-7 text-center hover:border-accent/50 hover:bg-accent-soft/50 focus-within:border-accent">
-                  <input type="file" accept=".pdf,.txt" className="sr-only" onChange={(e) => setFileName(e.target.files?.[0]?.name ?? null)} />
+                  <input type="file" accept=".pdf,.txt" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} />
                   {fileName ? <FileText size={22} className="text-accent" /> : <Upload size={22} className="text-ink-3" />}
                   <span className="text-[13.5px] font-medium text-ink">{fileName ?? 'PDF yoki matn faylini tashlang'}</span>
                   <span className="text-[12.5px] text-ink-3">{fileName ? "Boshqa fayl tanlash uchun bosing" : 'yoki tanlash uchun bosing'}</span>
                 </label>
               )}
+              {err && <p role="alert" className="mt-3 rounded-lg bg-gap-soft px-3 py-2 text-[13px] text-gap">{err}</p>}
               <div className="mt-4 flex justify-end">
-                <Button disabled={!canAnalyze} onClick={analyze}><Sparkles size={15} /> AI bilan tahlil qilish</Button>
+                <Button disabled={!canAnalyze} onClick={() => void analyze()}><Sparkles size={15} /> AI bilan tahlil qilish</Button>
               </div>
             </Card>
           )}

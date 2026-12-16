@@ -2,7 +2,8 @@ import { Check, ChevronRight, Download, GitBranch, Pencil, RefreshCw, Send, Shie
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Card, Delta, MasteryPill, cx } from '../components/ui'
-import { masteryGrid, sampleInterview, sampleResult, students, topics } from '../data/mock'
+import { students, topics } from '../data/mock'
+import { useResultData } from '../lib/useResult'
 
 const KIND: Record<'theory' | 'practice', string> = { theory: 'Nazariya', practice: 'Amaliyot' }
 
@@ -24,8 +25,8 @@ function ScoreBar({ label, score, quote }: { label: string; score: number; quote
 }
 
 export default function Result() {
+  const { sampleResult, sampleInterview, grid, live } = useResultData('s2')
   const student = students.find((s) => s.id === sampleResult.studentId) ?? students[1]
-  const grid = masteryGrid[student.id] ?? {}
   const [sent, setSent] = useState(false)
   const diff = sampleResult.verified - sampleResult.hemis
 
@@ -42,6 +43,7 @@ export default function Result() {
           <p className="mt-1 flex items-center gap-2 text-[13.5px] text-ink-3">
             {sampleResult.subject} · {sampleResult.date}
             <span className="inline-flex items-center gap-1 rounded-full bg-verified-soft px-2 py-0.5 text-[12px] font-medium text-verified"><ShieldCheck size={12} /> Rasmiy diagnostika</span>
+            {!live && <span className="inline-flex rounded-full bg-line-soft px-2 py-0.5 text-[12px] font-medium text-ink-3">Namuna natija</span>}
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2">

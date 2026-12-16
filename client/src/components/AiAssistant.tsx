@@ -1,6 +1,8 @@
 import { Check, Loader2, Mic, Pencil, Save, Send, Sparkles, Square } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { FAKE_TRANSCRIPT, SUGGESTIONS, buildPlan, explainStudent, wantsPlan, type PlanStep } from '../data/assistant'
+import { SUGGESTIONS, type PlanStep } from '../data/assistant'
+import { api } from '../lib/api'
+import { Recorder } from '../lib/recorder'
 import type { Student } from '../data/mock'
 import { Button, cx } from './ui'
 
@@ -91,7 +93,7 @@ export default function AiAssistant({ student }: { student: Student }) {
   const tick = useRef<number | undefined>(undefined)
   const endRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => () => { window.clearTimeout(timer.current); window.clearInterval(tick.current) }, [])
+  useEffect(() => () => { window.clearTimeout(timer.current); window.clearInterval(tick.current); rec.current?.cancel() }, [])
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [msgs, pending])
 
   const send = useCallback((text: string) => {
@@ -100,21 +102,45 @@ export default function AiAssistant({ student }: { student: Student }) {
     setMsgs((m) => [...m, { id: nextId.current++, role: 'user', text: t }])
     setDraft('')
     setPending(true)
-    timer.current = window.setTimeout(() => {
-      const reply: Msg = wantsPlan(t)
-        ? { id: nextId.current++, role: 'ai', kind: 'plan', steps: buildPlan() }
-        : { id: nextId.current++, role: 'ai', kind: 'text', text: explainStudent(student) }
-      setMsgs((m) => [...m, reply])
-      setPending(false)
-    }, 1200)
+    api.assistant(t, student)
+      .then((r) => {
+        const out: Msg[] = [{ id: nextId.current++, role: 'ai', kind: 'text', text: r.text }]
+        if (r.kind === 'plan' && r.plan.length) out.push({ id: nextId.current++, role: 'ai', kind: 'plan', steps: r.plan })
+        setMsgs((m) => [...m, ...out])
+      })
+      .catch((e: Error) => setMsgs((m) => [...m, { id: nextId.current++, role: 'ai', kind: 'text', text: `Xatolik: ${e.message}` }]))
+      .finally(() => setPending(false))
   }, [pending, student])
 
-  const toggleMic = () => {
+  const rec = useRef<Recorder | null>(null)
+  const [transcribing, setTranscribing] = useState(false)
+  const [micError, setMicError] = useState<string | null>(null)
+
+  const toggleMic = async () => {
+    setMicError(null)
     if (recording) {
       window.clearInterval(tick.current)
       setRecording(false)
-      setDraft(FAKE_TRANSCRIPT)
+      setTranscribing(true)
+      try {
+        const wav = await rec.current!.stop()
+        const { transcript } = await api.stt(wav)
+        if (transcript) setDraft(transcript)
+        else setMicError('Ovoz aniqlanmadi')
+      } catch (e) {
+        setMicError((e as Error).message)
+      } finally {
+        rec.current = null
+        setTranscribing(false)
+      }
     } else {
+      try {
+        rec.current = new Recorder()
+        await rec.current.start()
+      } catch {
+        setMicError('Mikrofonga ruxsat berilmadi')
+        return
+      }
       setSecs(0)
       setRecording(true)
       tick.current = window.setInterval(() => setSecs((s) => s + 1), 1000)
@@ -169,6 +195,12 @@ export default function AiAssistant({ student }: { student: Student }) {
       </div>
 
       <div className="border-t border-line-soft p-3">
+        {transcribing && (
+          <div className="mb-2 flex items-center gap-2 rounded-lg bg-ground px-3 py-1.5 text-[12.5px] text-ink-2" role="status">
+            <Loader2 size={13} className="animate-spin" /> Matnga aylantirilmoqda…
+          </div>
+        )}
+        {micError && <div className="mb-2 rounded-lg bg-gap-soft px-3 py-1.5 text-[12.5px] text-gap" role="alert">{micError}</div>}
         {recording && (
           <div className="mb-2 flex items-center gap-2 rounded-lg bg-gap-soft px-3 py-1.5 text-[12.5px] font-medium text-gap" role="status">
             <span className="size-2 animate-pulse rounded-full bg-gap" />
@@ -188,10 +220,10 @@ export default function AiAssistant({ student }: { student: Student }) {
             className="min-h-[44px] flex-1 resize-none rounded-lg border border-line bg-surface px-3 py-2 text-[13px] placeholder:text-ink-3 focus:border-accent focus:outline-none disabled:bg-ground"
           />
           <button
-            onClick={toggleMic}
+            onClick={() => void toggleMic()}
             aria-label={recording ? "Yozishni to'xtatish" : 'Ovoz bilan yozish'}
             aria-pressed={recording}
-            disabled={pending}
+            disabled={pending || transcribing}
             className={cx('flex size-9 shrink-0 items-center justify-center rounded-lg border transition-colors disabled:opacity-50', FOCUS, recording ? 'border-gap bg-gap text-white' : 'border-line bg-surface text-ink-2 hover:bg-ground')}
           >
             {recording ? <Square size={14} /> : <Mic size={16} />}

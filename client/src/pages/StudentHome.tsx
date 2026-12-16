@@ -282,7 +282,7 @@ function PracticeSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <div className="flex items-center gap-2 rounded-xl bg-ground px-3 py-2.5 text-[12.5px] text-ink-2">
           <Lock size={15} className="shrink-0 text-ink-3" /> Natija faqat sizga ko'rinadi.
         </div>
-        <Button size="lg" className="h-12 w-full" onClick={() => nav(`/me/interview?mode=practice&topic=${encodeURIComponent(topic)}`)}>
+        <Button size="lg" className="h-12 w-full" onClick={() => nav(`/me/interview?mode=practice&n=${len}&topic=${encodeURIComponent(topic)}`)}>
           <Mic size={18} /> Mashqni boshlash
         </Button>
       </div>
