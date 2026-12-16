@@ -1,19 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { AlertCircle, CheckCircle2, Info, Loader2, Mic, PenLine, RotateCcw, Send, Square, X } from 'lucide-react'
+import { Check, CheckCircle2, Keyboard, Loader2, Mic, MicOff, Send, X } from 'lucide-react'
 import { Button, MasteryPill, cx } from '../components/ui'
 import { students, subject } from '../data/mock'
 import { api, type EvaluatedTurn, type Question, type StoredResult } from '../lib/api'
-import { Recorder } from '../lib/recorder'
+import { LiveMic, Recorder } from '../lib/recorder'
 import { syncLive } from '../lib/live'
 
-type Phase = 'loading' | 'idle' | 'recording' | 'transcribing' | 'transcript' | 'evaluating' | 'finishing' | 'done'
+type Status = 'ready' | 'connecting' | 'listening' | 'hearing' | 'transcribing' | 'thinking' | 'finishing' | 'done'
+type Item =
+  | { id: number; who: 'ai'; q: Question }
+  | { id: number; who: 'me'; text: string }
+  | { id: number; who: 'eval'; turn: EvaluatedTurn }
+type NewItem = { who: 'ai'; q: Question } | { who: 'me'; text: string } | { who: 'eval'; turn: EvaluatedTurn }
 
-const TOTAL_SEC = 600
-const BARS = 21
 const ME = students[1]
 
-const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+const STATUS_TEXT: Record<Status, string> = {
+  ready: '',
+  connecting: 'Ulanmoqda…',
+  listening: 'Tinglayapman — gapiravering',
+  hearing: 'Eshityapman…',
+  transcribing: 'Matnga aylantirilmoqda…',
+  thinking: 'AI javobingizni baholamoqda…',
+  finishing: 'Natija va shaxsiy reja tayyorlanmoqda…',
+  done: '',
+}
 
 export default function Interview() {
   const nav = useNavigate()
@@ -22,152 +34,164 @@ export default function Interview() {
   const focusTopic = params.get('topic')
   const total = Math.min(10, Math.max(3, Number(params.get('n')) || (practice ? 5 : 6)))
 
-  const [phase, setPhase] = useState<Phase>('loading')
-  const [current, setCurrent] = useState<Question | null>(null)
-  const [history, setHistory] = useState<EvaluatedTurn[]>([])
-  const [answer, setAnswer] = useState('')
-  const [textMode, setTextMode] = useState(!Recorder.supported())
+  const [status, setStatus] = useState<Status>('ready')
+  const [items, setItems] = useState<Item[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [retry, setRetry] = useState<(() => void) | null>(null)
-  const [elapsed, setElapsed] = useState(0)
-  const [recSec, setRecSec] = useState(0)
-  const [levels, setLevels] = useState<number[]>(() => Array(BARS).fill(0.1))
+  const [muted, setMuted] = useState(false)
+  const [typing, setTyping] = useState(false)
+  const [draft, setDraft] = useState('')
   const [saved, setSaved] = useState<StoredResult | null>(null)
-  const rec = useRef<Recorder | null>(null)
-  const downAt = useRef(0)
-  const started = useRef(false)
+  const [answered, setAnswered] = useState(0)
+  const [currentId, setCurrentId] = useState<number | null>(null)
 
-  const fail = (msg: string, again: () => void) => { setError(msg); setRetry(() => again) }
+  const mic = useRef<LiveMic | null>(null)
+  const current = useRef<Question | null>(null)
+  const history = useRef<EvaluatedTurn[]>([])
+  const busy = useRef(false)
+  const mutedRef = useRef(false)
+  const nextId = useRef(1)
+  const glow = useRef<HTMLDivElement>(null)
+  const bars = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
 
-  // first question
-  const begin = useCallback(async () => {
+  const push = (it: NewItem) => {
+    const id = nextId.current++
+    setItems((xs) => [...xs, { ...it, id } as Item])
+    return id
+  }
+  const askNext = (q: Question) => {
+    current.current = q
+    setCurrentId(push({ who: 'ai', q }))
+  }
+
+  const listen = useCallback(() => {
+    busy.current = false
+    if (mic.current) mic.current.paused = mutedRef.current
+    setStatus('listening')
+  }, [])
+  const hold = (s: Status) => {
+    busy.current = true
+    if (mic.current) mic.current.paused = true
+    setStatus(s)
+  }
+
+  const finish = async () => {
+    hold('finishing')
+    try {
+      const r = await api.finish(ME.id, ME.hemis, history.current, practice ? 'practice' : 'official')
+      mic.current?.stop()
+      mic.current = null
+      void syncLive()
+      setSaved(r)
+      setStatus('done')
+    } catch (e) {
+      setError((e as Error).message)
+      listen()
+    }
+  }
+
+  const answer = async (text: string) => {
+    const q = current.current
+    if (!q || !text.trim()) return listen()
+    push({ who: 'me', text })
+    hold('thinking')
+    const pending = { topic: q.topic, kind: q.kind, question: q.question, answer: text.trim() }
+    try {
+      const r = await api.turn(history.current, pending, { maxQuestions: total, focusTopic })
+      const ev = r.evaluation ?? { verdict: 'partial' as const, scores: [], feedback: '' }
+      const turn: EvaluatedTurn = { ...pending, verdict: ev.verdict, scores: ev.scores, feedback: ev.feedback, note: q.note }
+      history.current = [...history.current, turn]
+      setError(null)
+      setAnswered(history.current.length)
+      push({ who: 'eval', turn })
+      if (!r.next) return void finish()
+      askNext(r.next)
+      listen()
+    } catch (e) {
+      setError(`${(e as Error).message}. Javobni qayta ayting.`)
+      listen()
+    }
+  }
+
+  const onSegment = async (wav: Blob) => {
+    if (busy.current) return
+    hold('transcribing')
+    try {
+      const { transcript } = await api.stt(wav)
+      if (!transcript) { listen(); return }
+      setError(null)
+      await answer(transcript)
+    } catch (e) {
+      setError(`${(e as Error).message}. Klaviatura orqali yozishingiz mumkin.`)
+      listen()
+    }
+  }
+  const onSegmentRef = useRef(onSegment)
+  useEffect(() => { onSegmentRef.current = onSegment })
+
+  const start = async () => {
     setError(null)
-    setPhase('loading')
+    setStatus('connecting')
+    busy.current = true
+    try {
+      if (Recorder.supported()) {
+        const m = new LiveMic(
+          (w) => void onSegmentRef.current(w),
+          (s) => { if (!busy.current) setStatus(s === 'speaking' ? 'hearing' : 'listening') },
+        )
+        await m.start()
+        m.paused = true
+        mic.current = m
+      } else setTyping(true)
+    } catch {
+      setTyping(true)
+      setError('Mikrofonga ruxsat berilmadi — javoblarni yozib yuboring.')
+    }
     try {
       const r = await api.turn([], null, { maxQuestions: total, focusTopic })
-      setCurrent(r.next)
-      setPhase('idle')
+      if (r.next) askNext(r.next)
+      listen()
     } catch (e) {
-      fail((e as Error).message, () => void begin())
-    }
-  }, [total, focusTopic])
-
-  useEffect(() => {
-    if (started.current) return
-    started.current = true
-    void begin()
-    return () => rec.current?.cancel()
-  }, [begin])
-
-  // overall clock
-  useEffect(() => {
-    if (phase === 'done' || phase === 'loading') return
-    const t = window.setInterval(() => setElapsed((e) => e + 1), 1000)
-    return () => window.clearInterval(t)
-  }, [phase])
-
-  // recording timer + live level meter
-  useEffect(() => {
-    if (phase !== 'recording') return
-    const a = window.setInterval(() => setRecSec((s) => s + 1), 1000)
-    const b = window.setInterval(() => {
-      const l = rec.current?.level() ?? 0
-      setLevels((prev) => [...prev.slice(1), 0.1 + l * 0.9])
-    }, 80)
-    return () => { window.clearInterval(a); window.clearInterval(b) }
-  }, [phase])
-
-  const startRec = async () => {
-    setError(null)
-    try {
-      rec.current = new Recorder()
-      await rec.current.start()
-      setRecSec(0)
-      setPhase('recording')
-    } catch {
-      setTextMode(true)
-      setError("Mikrofonga ruxsat berilmadi. Javobni yozib yuborishingiz mumkin.")
+      setError((e as Error).message)
+      busy.current = false
+      setStatus('ready')
     }
   }
 
-  const stopRec = async () => {
-    const r = rec.current
-    if (!r) return
-    setPhase('transcribing')
-    try {
-      const wav = await r.stop()
-      const { transcript } = await api.stt(wav)
-      if (!transcript) {
-        setPhase('idle')
-        setError("Ovoz aniqlanmadi. Yana bir bor balandroq gapirib ko'ring.")
-        return
+  // live glow + level bars driven straight from the analyser (no React re-render per frame)
+  useEffect(() => {
+    let raf = 0
+    const tick = () => {
+      raf = requestAnimationFrame(tick)
+      const l = mic.current && !mic.current.paused ? mic.current.level : 0
+      if (glow.current) {
+        glow.current.style.opacity = String(0.55 + l * 0.45)
+        glow.current.style.transform = `scale(${1 + l * 0.08})`
       }
-      setAnswer(transcript)
-      setPhase('transcript')
-    } catch (e) {
-      setPhase('idle')
-      setTextMode(true)
-      setError(`${(e as Error).message}. Javobni yozib yuborishingiz mumkin.`)
-    } finally {
-      rec.current = null
+      bars.current?.querySelectorAll<HTMLElement>('span').forEach((b, i) => {
+        const k = [0.6, 1, 0.75, 0.9, 0.55][i % 5]
+        b.style.transform = `scaleY(${0.25 + l * k * 1.6})`
+      })
     }
-  }
+    tick()
+    return () => { cancelAnimationFrame(raf); mic.current?.stop() }
+  }, [])
 
-  const onDown = () => {
-    if (phase === 'recording') { void stopRec(); return }
-    if (phase !== 'idle') return
-    downAt.current = Date.now()
-    void startRec()
-  }
-  const onUp = () => {
-    // hold-to-talk: a long press stops on release; a short tap toggles
-    if (phase === 'recording' && downAt.current && Date.now() - downAt.current > 600) void stopRec()
-    downAt.current = 0
-  }
+  useEffect(() => {
+    mutedRef.current = muted
+    if (mic.current) mic.current.paused = muted || busy.current
+  }, [muted])
+  useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' }) }, [items, status])
 
-  const finish = async (hist: EvaluatedTurn[]) => {
-    setPhase('finishing')
-    try {
-      const r = await api.finish(ME.id, ME.hemis, hist, practice ? 'practice' : 'official')
-      setSaved(r)
-      void syncLive()
-      setPhase('done')
-    } catch (e) {
-      fail((e as Error).message, () => void finish(hist))
-    }
-  }
+  const sendTyped = () => { const t = draft; setDraft(''); void answer(t) }
+  const live = status === 'listening' || status === 'hearing'
+  const working = status === 'transcribing' || status === 'thinking' || status === 'finishing' || status === 'connecting'
 
-  const submit = async (text: string) => {
-    if (!current || !text.trim()) return
-    setError(null)
-    setPhase('evaluating')
-    const pending = { topic: current.topic, kind: current.kind, question: current.question, answer: text.trim() }
-    try {
-      const r = await api.turn(history, pending, { maxQuestions: total, focusTopic })
-      const ev = r.evaluation ?? { verdict: 'partial' as const, scores: [], feedback: '' }
-      const hist = [...history, { ...pending, verdict: ev.verdict, scores: ev.scores, feedback: ev.feedback, note: current.note }]
-      setHistory(hist)
-      setAnswer('')
-      if (!r.next) { void finish(hist); return }
-      setCurrent(r.next)
-      setPhase('idle')
-    } catch (e) {
-      setPhase('transcript')
-      setAnswer(text)
-      fail((e as Error).message, () => void submit(text))
-    }
-  }
-
-  const last = history[history.length - 1]
-  const qNo = Math.min(history.length + 1, total)
-
-  if (phase === 'done' && saved) {
+  if (status === 'done' && saved) {
     const r = saved.result
     return (
       <div className="flex min-h-[80vh] flex-col items-center justify-center gap-4 px-6 text-center">
-        <span className="flex size-16 items-center justify-center rounded-full bg-verified-soft text-verified">
-          <CheckCircle2 size={34} aria-hidden />
-        </span>
+        <span className="flex size-16 items-center justify-center rounded-full bg-verified-soft text-verified"><CheckCircle2 size={34} aria-hidden /></span>
         <h1 className="text-[22px] font-semibold text-ink">{practice ? 'Mashq yakunlandi' : 'Diagnostika yakunlandi'}</h1>
         <div className="flex items-baseline gap-3">
           <span className="tnum text-[44px] font-bold tracking-tight text-ink">{r.verified}</span>
@@ -180,182 +204,109 @@ export default function Interview() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col sm:min-h-[calc(100vh-48px)]">
-      <header className="border-b border-line-soft px-4 pb-3 pt-4">
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[15px] font-semibold text-ink">{subject.name}</div>
-            {practice ? (
-              <span className="mt-1 inline-flex rounded-full bg-hidden-soft px-2 py-0.5 text-[12px] font-medium text-hidden">Mashq{focusTopic ? ` · ${focusTopic}` : ''} · faqat siz ko'rasiz</span>
-            ) : (
-              <span className="mt-1 inline-flex rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-medium text-accent">Rasmiy diagnostika</span>
-            )}
-          </div>
-          <Link to="/me" aria-label="Yopish" className="flex size-11 items-center justify-center rounded-lg text-ink-2 hover:bg-line-soft">
-            <X size={22} aria-hidden />
-          </Link>
+    <div className="relative flex h-[100dvh] flex-col bg-[#f7f8fa] sm:h-[calc(100vh-48px)]">
+      <header className="flex items-center gap-2 px-3 pb-2 pt-3">
+        <Link to="/me" aria-label="Yopish" className="flex size-11 items-center justify-center rounded-full text-ink-2 hover:bg-white"><X size={22} /></Link>
+        <div className="mx-auto flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-[14px] font-medium text-ink shadow-[0_1px_3px_rgba(16,24,40,0.06)]">
+          {practice ? `Mashq${focusTopic ? ` · ${focusTopic}` : ''}` : 'Diagnostika'} · <span className="tnum">{Math.min(answered + 1, total)}/{total}</span>
         </div>
-        <div className="mt-3 flex items-center justify-between text-[13px] text-ink-2">
-          <span className="tnum font-medium">Savol {qNo} / {total}</span>
-          <span className="tnum text-ink-3">{fmt(elapsed)} / {fmt(TOTAL_SEC)}</span>
-        </div>
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line-soft">
-          <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${(history.length / total) * 100}%` }} />
-        </div>
+        <span className="size-11" />
       </header>
+      <div className="mx-6 h-1 overflow-hidden rounded-full bg-line-soft">
+        <div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-accent transition-[width] duration-700" style={{ width: `${(answered / total) * 100}%` }} />
+      </div>
 
-      <main className="flex flex-1 flex-col gap-4 px-4 pb-4 pt-5">
-        {error && (
-          <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-gap-soft px-3 py-2.5 text-[13.5px] text-red-900">
-            <AlertCircle size={16} className="mt-0.5 shrink-0 text-gap" />
-            <span className="flex-1">{error}</span>
-            {retry && <button onClick={() => { const f = retry; setRetry(null); f() }} className="shrink-0 font-semibold text-gap underline underline-offset-2">Qayta</button>}
+      <div ref={scroller} className="flex-1 overflow-y-auto px-5 pb-48 pt-6">
+        {status === 'ready' && (
+          <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+            <div className="text-[13px] font-medium uppercase tracking-wide text-ink-3">{subject.name}</div>
+            <h1 className="max-w-[300px] text-[26px] font-semibold leading-tight text-ink">Jonli suhbatni boshlaymiz</h1>
+            <p className="max-w-[300px] text-[14.5px] leading-relaxed text-ink-2">Mikrofon bir marta yoqiladi. Savolga ovoz chiqarib javob bering — jim bo'lsangiz, javob o'zi yuboriladi va keyingi savol chiqadi.</p>
           </div>
         )}
 
-        {phase === 'loading' && !error && (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-ink-2">
-            <Loader2 size={26} className="text-accent motion-safe:animate-spin" />
-            <p className="text-[14.5px]">AI birinchi savolni tayyorlamoqda…</p>
-          </div>
-        )}
+        <div className="flex flex-col gap-5">
+          {items.map((it) => {
+            if (it.who === 'me') return (
+              <div key={it.id} className="ml-auto max-w-[85%] animate-[fade-in_.35s_ease-out] rounded-[28px] bg-[#ecedf0] px-5 py-3.5 text-[16px] leading-relaxed text-ink">{it.text}</div>
+            )
+            if (it.who === 'eval') return (
+              <div key={it.id} className="flex animate-[fade-in_.35s_ease-out] items-start gap-2 text-[13.5px] leading-snug text-ink-2">
+                <span className="shrink-0"><MasteryPill m={it.turn.verdict} /></span>
+                {it.turn.feedback && <span className="pt-0.5">{it.turn.feedback}</span>}
+              </div>
+            )
+            const latest = it.id === currentId
+            return (
+              <div key={it.id} className={cx('animate-[sheet-up_.45s_ease-out] transition-opacity', !latest && 'opacity-55')}>
+                {it.q.note && latest && <p className="mb-2 text-[13px] leading-snug text-accent">{it.q.note}</p>}
+                <div className="mb-1.5 text-[12px] font-medium text-ink-3">{it.q.topic} · {it.q.kind === 'theory' ? 'Nazariya' : 'Amaliyot'}</div>
+                <p className={cx('leading-snug text-ink', latest ? 'text-[21px] font-medium' : 'text-[16px]')}>{it.q.question}</p>
+              </div>
+            )
+          })}
+        </div>
 
-        {last && phase !== 'loading' && phase !== 'finishing' && (
-          <div className="rounded-xl border border-line bg-ground px-3.5 py-2.5">
-            <div className="flex items-center gap-2 text-[12.5px] text-ink-3">
-              Oldingi javob · {last.topic} <span className="ml-auto"><MasteryPill m={last.verdict} /></span>
-            </div>
-            {last.feedback && <p className="mt-1 text-[13px] leading-snug text-ink-2">{last.feedback}</p>}
-          </div>
+        {working && (
+          <div className="mt-5 flex items-center gap-2 text-[14px] text-ink-3"><Loader2 size={16} className="motion-safe:animate-spin" /> {STATUS_TEXT[status]}</div>
         )}
+        {error && <p role="alert" className="mt-5 rounded-2xl bg-gap-soft px-4 py-3 text-[13.5px] text-gap">{error}</p>}
+      </div>
 
-        {current?.note && phase !== 'loading' && (
-          <div className="flex items-start gap-2 rounded-xl border border-accent/20 bg-accent-soft px-3 py-2.5 text-[13.5px] text-accent">
-            <Info size={16} className="mt-0.5 shrink-0" aria-hidden /> {current.note}
-          </div>
-        )}
-
-        {current && phase !== 'loading' && phase !== 'finishing' && (
-          <>
-            <div className="flex flex-wrap gap-2">
-              <span className="rounded-full bg-line-soft px-2.5 py-1 text-[12.5px] font-medium text-ink-2">{current.topic}</span>
-              <span className="rounded-full bg-line-soft px-2.5 py-1 text-[12.5px] font-medium text-ink-2">{current.kind === 'theory' ? 'Nazariya' : 'Amaliyot'}</span>
-            </div>
-            <h1 className="text-[20px] font-semibold leading-snug text-ink">{current.question}</h1>
-          </>
-        )}
-
-        {(phase === 'transcript' || phase === 'evaluating') && (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="ans" className="text-[12.5px] font-medium text-ink-3">Javobingiz (kerak bo'lsa tuzating)</label>
-            <textarea
-              id="ans"
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              disabled={phase === 'evaluating'}
-              rows={4}
-              className="w-full rounded-xl border border-line bg-ground px-4 py-3 text-[15px] leading-relaxed text-ink focus:border-accent focus:bg-surface focus:outline-none disabled:opacity-70"
-            />
-            {phase === 'transcript' && (
-              <button onClick={() => { setAnswer(''); setPhase('idle') }} className="inline-flex min-h-[44px] items-center gap-1.5 self-start text-[13.5px] font-medium text-accent">
-                <RotateCcw size={15} aria-hidden /> Qayta yozib olish
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 px-4 pb-6">
+        {live && !typing && <p className="text-[13.5px] font-medium text-ink-2">{muted ? "Mikrofon o'chirilgan" : STATUS_TEXT[status]}</p>}
+        <div className="pointer-events-auto relative w-full max-w-[440px]">
+          <div
+            ref={glow}
+            aria-hidden
+            className={cx(
+              'absolute -inset-3 rounded-[44px] bg-[radial-gradient(ellipse_at_50%_100%,#3b82f6_0%,#60a5fa_35%,rgba(147,197,253,0.6)_60%,transparent_75%)] blur-xl',
+              (status === 'ready' || muted) && 'opacity-30',
+            )}
+          />
+          <div className="relative flex h-[72px] items-center gap-1 rounded-[36px] bg-white/85 px-3 shadow-[0_8px_30px_rgba(37,99,235,0.25)] ring-1 ring-white backdrop-blur">
+            {status === 'ready' ? (
+              <button onClick={() => void start()} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-accent text-[16px] font-semibold text-white">
+                <Mic size={20} /> Boshlash
               </button>
+            ) : typing ? (
+              <>
+                <button aria-label="Ovozga qaytish" onClick={() => { setTyping(false); setMuted(false) }} disabled={!mic.current} className="flex size-12 items-center justify-center rounded-full text-ink-2 hover:bg-line-soft disabled:opacity-30"><Mic size={22} /></button>
+                <input
+                  autoFocus
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && draft.trim() && !working) sendTyped() }}
+                  placeholder="Javobingizni yozing…"
+                  className="h-12 min-w-0 flex-1 bg-transparent px-2 text-[16px] text-ink placeholder:text-ink-3 focus:outline-none"
+                />
+                <button aria-label="Yuborish" onClick={sendTyped} disabled={!draft.trim() || working} className="flex size-12 items-center justify-center rounded-full bg-accent text-white disabled:opacity-40"><Send size={18} /></button>
+              </>
+            ) : (
+              <>
+                <button aria-label="Yozib javob berish" onClick={() => { setTyping(true); setMuted(true) }} className="flex size-12 items-center justify-center rounded-full text-ink-2 hover:bg-line-soft"><Keyboard size={22} /></button>
+                <div ref={bars} className="flex flex-1 items-center justify-center gap-1.5" aria-hidden>
+                  {working ? <Loader2 size={22} className="text-accent motion-safe:animate-spin" /> : Array.from({ length: 5 }, (_, i) => (
+                    <span key={i} className="h-8 w-1.5 origin-center rounded-full bg-gradient-to-b from-sky-400 to-accent" />
+                  ))}
+                </div>
+                <button
+                  aria-label="Javobim tayyor"
+                  onClick={() => mic.current?.flush()}
+                  disabled={status !== 'hearing'}
+                  className="flex size-12 items-center justify-center rounded-full text-ink-2 hover:bg-line-soft disabled:opacity-30"
+                ><Check size={22} /></button>
+                <button
+                  aria-label={muted ? 'Mikrofonni yoqish' : "Mikrofonni o'chirish"}
+                  onClick={() => setMuted((m) => !m)}
+                  className={cx('flex size-12 items-center justify-center rounded-full', muted ? 'bg-ink text-white' : 'text-ink-2 hover:bg-line-soft')}
+                >{muted ? <MicOff size={22} /> : <Mic size={22} />}</button>
+                <button aria-label="Tugatish" onClick={() => (answered ? void finish() : nav('/me'))} disabled={working} className="flex size-12 items-center justify-center rounded-full text-ink-2 hover:bg-line-soft disabled:opacity-30"><X size={22} /></button>
+              </>
             )}
           </div>
-        )}
-
-        {textMode && phase === 'idle' && (
-          <div className="flex flex-col gap-2">
-            <textarea
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              rows={4}
-              placeholder="Javobingizni shu yerga yozing…"
-              className="w-full rounded-xl border border-line bg-surface p-3 text-[15px] text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none"
-            />
-            <Button size="lg" className="h-12" disabled={!answer.trim()} onClick={() => void submit(answer)}>
-              <Send size={16} aria-hidden /> Yuborish
-            </Button>
-          </div>
-        )}
-
-        {phase === 'finishing' && (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 text-ink-2">
-            <Loader2 size={26} className="text-accent motion-safe:animate-spin" />
-            <p className="text-[14.5px]">Natija va shaxsiy reja tayyorlanmoqda…</p>
-          </div>
-        )}
-      </main>
-
-      <footer className="sticky bottom-0 flex flex-col items-center gap-3 border-t border-line-soft bg-surface px-4 pb-5 pt-4">
-        {phase === 'idle' && !textMode && (
-          <>
-            <p className="text-[14px] text-ink-2">Bosib gapiring yoki bir marta bosing</p>
-            <MicButton recording={false} onDown={onDown} onUp={onUp} />
-            <button onClick={() => setTextMode(true)} className="inline-flex min-h-[44px] items-center gap-1.5 text-[13px] text-ink-3 underline underline-offset-2">
-              <PenLine size={14} aria-hidden /> Mikrofon ishlamayaptimi? Yozib javob bering
-            </button>
-          </>
-        )}
-        {phase === 'idle' && textMode && Recorder.supported() && (
-          <button onClick={() => setTextMode(false)} className="inline-flex min-h-[44px] items-center gap-1.5 text-[13px] text-ink-3 underline underline-offset-2">
-            <Mic size={14} aria-hidden /> Ovozda javob berish
-          </button>
-        )}
-        {phase === 'recording' && (
-          <>
-            <div className="flex items-center gap-2 text-[14px] font-medium text-gap">
-              <span className="size-2 rounded-full bg-gap motion-safe:animate-pulse" />
-              <span className="tnum">{fmt(recSec)}</span>
-              <span className="font-normal text-ink-3">Tinglayapman…</span>
-            </div>
-            <div className="flex h-8 items-center gap-1" aria-hidden>
-              {levels.map((l, i) => (
-                <div key={i} className="w-1 rounded-full bg-gap/70 transition-[height] duration-75" style={{ height: `${l * 100}%` }} />
-              ))}
-            </div>
-            <MicButton recording onDown={onDown} onUp={onUp} />
-            <p className="text-[12.5px] text-ink-3">Tugatish uchun qo'yib yuboring yoki yana bosing</p>
-          </>
-        )}
-        {phase === 'transcribing' && (
-          <div className="flex min-h-[96px] items-center gap-2 text-[14.5px] text-ink-2">
-            <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden /> Matnga aylantirilmoqda…
-          </div>
-        )}
-        {phase === 'transcript' && (
-          <Button size="lg" className="h-12 w-full" disabled={!answer.trim()} onClick={() => void submit(answer)}>
-            <Send size={16} aria-hidden /> Javobni yuborish
-          </Button>
-        )}
-        {phase === 'evaluating' && (
-          <div className="flex min-h-[96px] items-center gap-2 text-[14.5px] text-ink-2">
-            <Loader2 size={18} className="motion-safe:animate-spin" aria-hidden /> AI javobni baholamoqda…
-          </div>
-        )}
-      </footer>
-    </div>
-  )
-}
-
-function MicButton({ recording, onDown, onUp }: { recording: boolean; onDown: () => void; onUp: () => void }) {
-  return (
-    <div className="relative flex size-24 items-center justify-center">
-      {recording && <span className="absolute inset-0 rounded-full bg-gap/30 motion-safe:animate-ping" aria-hidden />}
-      <button
-        type="button"
-        aria-label={recording ? "Yozishni to'xtatish" : 'Javob yozish'}
-        onPointerDown={(e) => { e.preventDefault(); onDown() }}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-        onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { onDown(); onUp() } } }}
-        className={cx(
-          'relative flex size-20 touch-none select-none items-center justify-center rounded-full text-white shadow-sm transition-colors',
-          recording ? 'bg-gap ring-4 ring-gap/30' : 'bg-accent hover:bg-accent-hover',
-        )}
-      >
-        {recording ? <Square size={26} fill="currentColor" aria-hidden /> : <Mic size={32} aria-hidden />}
-      </button>
+        </div>
+      </div>
     </div>
   )
 }
