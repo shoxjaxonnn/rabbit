@@ -9,7 +9,7 @@ config({ path: path.resolve(here, '../../.env') })
 export const env = {
   claudeKey: process.env.CLAUDE_LLM_API ?? '',
   elevenKey: process.env.ELEVEN_LABS ?? '',
-  databaseUrl: process.env.DATABASE_URL ?? '',
+  databaseUrl: process.env.DATABASE_URL || process.env.POSTGRES_URL || '',
   port: Number(process.env.PORT ?? 8787),
 }
 
