@@ -68,7 +68,7 @@ export default function TeacherPanel() {
     <div ref={root} className="flex flex-col gap-6">
       <div data-reveal className="flex flex-wrap items-center gap-3">
         <h1 className="text-[30px] font-bold tracking-tight text-ink">O'qituvchi paneli</h1>
-        <div className="ml-auto w-64"><Dropdown value={subj} options={[subject.name, 'Oliy matematika', 'Fizika']} onChange={setSubj} /></div>
+        <div className="ml-auto w-64"><Dropdown value={subj} options={[subject.name, 'Diskret tuzilmalar', 'Elektronika va sxemotexnika']} onChange={setSubj} /></div>
       </div>
 
       <section data-reveal className="rounded-2xl border border-line bg-surface p-6">

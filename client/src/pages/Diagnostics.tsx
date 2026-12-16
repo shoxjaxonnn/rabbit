@@ -23,11 +23,11 @@ const fromStudents: Row[] = students
   }))
 
 const extra: Row[] = [
-  { id: 'x1', name: 'Yusupov Azizbek', subject: 'Oliy matematika', by: 'D. Ergasheva', date: '9-dekabr', status: 'done' },
-  { id: 'x2', name: 'Hasanova Zilola', subject: 'Fizika', by: 'A. Mirzayev', date: '8-dekabr', status: 'done' },
+  { id: 'x1', name: 'Yusupov Azizbek', subject: 'Diskret tuzilmalar', by: 'D. Ergasheva', date: '9-dekabr', status: 'done' },
+  { id: 'x2', name: 'Hasanova Zilola', subject: 'Elektronika va sxemotexnika', by: 'A. Mirzayev', date: '8-dekabr', status: 'done' },
   { id: 'x3', name: "Ismoilov Doniyor", subject: 'Dasturlash asoslari', by: 'R. Hamidov', date: '5-dekabr', status: 'done' },
-  { id: 'x4', name: 'Rustamova Sevara', subject: "Ma'lumotlar bazasi", by: 'S. Toshpulatov', date: '4-dekabr', status: 'done' },
-  { id: 'x5', name: 'Boboyev Shahzod', subject: 'Fizika', by: 'A. Mirzayev', date: '3-dekabr', status: 'done' },
+  { id: 'x4', name: 'Rustamova Sevara', subject: "Ma'lumotlar bazasini boshqarish tizimlari", by: 'S. Toshpulatov', date: '4-dekabr', status: 'done' },
+  { id: 'x5', name: 'Boboyev Shahzod', subject: 'Elektronika va sxemotexnika', by: 'A. Mirzayev', date: '3-dekabr', status: 'done' },
 ]
 
 const all: Row[] = [...fromStudents, ...extra]

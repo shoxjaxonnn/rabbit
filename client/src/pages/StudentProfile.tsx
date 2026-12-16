@@ -16,14 +16,14 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   )
 }
 
-function Bar({ label, value, note }: { label: string; value: number; note?: string }) {
+function Bar({ label, value, max = 100, note }: { label: string; value: number; max?: number; note?: string }) {
   return (
     <div className="grid grid-cols-[88px_minmax(0,1fr)_72px] items-center gap-3 text-[13px]">
       <span className="text-ink-2">{label}</span>
       <div className="h-2 rounded-full bg-line-soft">
-        <div data-bar className="h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, value)}%` }} />
+        <div data-bar className="h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, (value / max) * 100)}%` }} />
       </div>
-      {note ? <span className="text-right text-[12px] text-ink-3">{note}</span> : <span className="tnum text-right font-semibold text-ink">{value}</span>}
+      {note ? <span className="text-right text-[12px] text-ink-3">{note}</span> : <span className="tnum text-right font-semibold text-ink">{value}{max !== 100 && <span className="font-normal text-ink-3"> / {max}</span>}</span>}
     </div>
   )
 }
@@ -147,9 +147,9 @@ export default function StudentProfile() {
 
           <Card title="Baho komponentlari">
             <div className="flex flex-col gap-3">
-              <Bar label="JN (joriy)" value={s.components.jn} />
-              <Bar label="ON (oraliq)" value={s.components.on} />
-              <Bar label="YN (yakuniy)" value={s.components.yn} note={s.components.yn === 0 ? "hali yo'q" : undefined} />
+              <Bar label="JN (joriy)" value={s.components.jn} max={40} />
+              <Bar label="ON (oraliq)" value={s.components.on} max={20} />
+              <Bar label="YN (yakuniy)" value={s.components.yn} max={40} note={s.components.yn === 0 ? "hali yo'q" : undefined} />
             </div>
           </Card>
 

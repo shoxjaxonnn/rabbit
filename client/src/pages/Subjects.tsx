@@ -7,9 +7,9 @@ import { api } from '../lib/api'
 interface Subj { id: string; name: string; note: string; ready: boolean }
 const SUBJECTS: Subj[] = [
   { id: 'prog', name: 'Dasturlash asoslari', note: '9 mavzu, tasdiqlangan', ready: true },
-  { id: 'math', name: 'Oliy matematika', note: '12 mavzu, tasdiqlangan', ready: true },
-  { id: 'phys', name: 'Fizika', note: '10 mavzu, tasdiqlangan', ready: true },
-  { id: 'db', name: "Ma'lumotlar bazasi", note: "Sillabus yo'q", ready: false },
+  { id: 'math', name: 'Diskret tuzilmalar', note: '12 mavzu, tasdiqlangan', ready: true },
+  { id: 'phys', name: 'Elektronika va sxemotexnika', note: '10 mavzu, tasdiqlangan', ready: true },
+  { id: 'db', name: "Ma'lumotlar bazasini boshqarish tizimlari", note: "Sillabus yo'q", ready: false },
 ]
 
 const NODE_W = 132

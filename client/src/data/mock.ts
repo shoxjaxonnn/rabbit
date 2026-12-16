@@ -41,24 +41,24 @@ export interface Student {
   signals: Signal[]
   trend: number[] // weekly average, 12 weeks
   attendance: number[] // weekly %, 12 weeks
-  components: { jn: number; on: number; yn: number }
+  components: { jn: number; on: number; yn: number } // HEMIS ballari: JN /40, ON /20, YN /40
   diagnostic?: 'assigned' | 'in_progress' | 'done'
 }
 
 export const students: Student[] = [
   {
-    id: 's1', name: 'Aliyev Jasur', group: 'DI-21', hemis: 86, computed: 61, gap: 'inflated',
-    reason: 'JN 92, YN 54 — 38 ball farq',
+    id: 's1', name: 'Aliyev Jasur', group: 'KI_24-07', hemis: 75, computed: 61, gap: 'inflated',
+    reason: 'JN 37/40, YN 22/40 — yakuniyda keskin tushish',
     signals: [
-      { label: 'Komponentlar nomuvofiq', detail: 'Joriy nazorat 92, yakuniy nazorat 54: 38 ball farq.' },
+      { label: 'Komponentlar nomuvofiq', detail: 'Joriy nazorat 37/40 (92%), yakuniy nazorat 22/40 (54%): 38 foiz punkt farq.' },
       { label: 'Yumshoq baholovchi', detail: "Dasturlash asoslari o'qituvchisi o'rtachadan +9 yuqori baholaydi." },
     ],
     trend: [84, 85, 86, 85, 87, 86, 86, 85, 86, 86, 86, 86],
     attendance: [96, 94, 95, 97, 93, 95, 94, 96, 95, 94, 95, 96],
-    components: { jn: 92, on: 78, yn: 54 },
+    components: { jn: 37, on: 16, yn: 22 },
   },
   {
-    id: 's2', name: 'Karimova Nilufar', group: 'DI-22', hemis: 58, computed: 79, verified: 81, gap: 'hidden',
+    id: 's2', name: 'Karimova Nilufar', group: 'KI_24-08', hemis: 58, computed: 79, verified: 81, gap: 'hidden',
     reason: 'Dasturlash 94%, qolgan fanlar 66%',
     signals: [
       { label: 'Notekis profil', detail: "Dasturlash fanlarida 94%, qolgan fanlarda o'rtacha 66%." },
@@ -67,11 +67,11 @@ export const students: Student[] = [
     ],
     trend: [55, 57, 56, 58, 57, 59, 58, 57, 58, 59, 58, 58],
     attendance: [92, 90, 94, 91, 93, 92, 90, 94, 92, 93, 91, 92],
-    components: { jn: 61, on: 55, yn: 58 },
+    components: { jn: 24, on: 11, yn: 23 },
     diagnostic: 'done',
   },
   {
-    id: 's3', name: 'Tursunov Bekzod', group: 'DI-21', hemis: 81, computed: 70, gap: 'declining',
+    id: 's3', name: 'Tursunov Bekzod', group: 'KI_24-07', hemis: 82, computed: 70, gap: 'declining',
     reason: 'Davomat 4 haftada 95% → 58%',
     signals: [
       { label: 'Pasayish trendi', detail: "Oxirgi 4 haftada haftalik o'rtacha 88 dan 71 ga tushdi." },
@@ -79,11 +79,11 @@ export const students: Student[] = [
     ],
     trend: [88, 89, 88, 90, 89, 88, 89, 88, 82, 77, 74, 71],
     attendance: [96, 95, 97, 95, 96, 94, 95, 95, 80, 71, 62, 58],
-    components: { jn: 84, on: 82, yn: 0 },
+    components: { jn: 34, on: 16, yn: 32 },
     diagnostic: 'assigned',
   },
   {
-    id: 's4', name: 'Rahimova Madina', group: 'DI-22', hemis: 90, computed: 72, gap: 'inflated',
+    id: 's4', name: 'Rahimova Madina', group: 'KI_24-08', hemis: 88, computed: 72, gap: 'inflated',
     reason: 'Yumshoq baholovchi: +8 tuzatildi',
     signals: [
       { label: 'Yumshoq baholovchi', detail: "Bahoning 3 fani yumshoq baholovchidan: +8 ball tuzatish qo'llandi." },
@@ -91,10 +91,10 @@ export const students: Student[] = [
     ],
     trend: [89, 90, 91, 90, 89, 90, 91, 90, 90, 89, 90, 90],
     attendance: [98, 97, 96, 98, 97, 96, 98, 97, 96, 97, 98, 97],
-    components: { jn: 95, on: 71, yn: 0 },
+    components: { jn: 38, on: 14, yn: 36 },
   },
   {
-    id: 's5', name: 'Xolmatov Sardor', group: 'DI-21', hemis: 62, computed: 77, gap: 'hidden',
+    id: 's5', name: 'Xolmatov Sardor', group: 'KI_24-07', hemis: 65, computed: 77, gap: 'hidden',
     reason: "Topshiriqlar a'lo, imtihon past",
     signals: [
       { label: 'Komponentlar nomuvofiq', detail: "Topshiriqlar o'rtacha 89, yozma imtihon 52." },
@@ -102,10 +102,10 @@ export const students: Student[] = [
     ],
     trend: [60, 61, 63, 62, 61, 62, 63, 62, 61, 62, 62, 62],
     attendance: [97, 98, 96, 97, 98, 97, 96, 98, 97, 97, 98, 97],
-    components: { jn: 70, on: 58, yn: 0 },
+    components: { jn: 28, on: 12, yn: 25 },
   },
   {
-    id: 's6', name: 'Usmonova Dilnoza', group: 'DI-22', hemis: 88, computed: 79, gap: 'declining',
+    id: 's6', name: 'Usmonova Dilnoza', group: 'KI_24-08', hemis: 88, computed: 79, gap: 'declining',
     reason: '3 topshiriq kechikdi',
     signals: [
       { label: 'Kechikkan topshiriqlar', detail: "Oxirgi 3 haftada 3 ta topshiriq muddatdan keyin topshirildi." },
@@ -113,28 +113,28 @@ export const students: Student[] = [
     ],
     trend: [92, 91, 92, 93, 92, 91, 92, 90, 88, 86, 84, 83],
     attendance: [95, 96, 94, 95, 96, 95, 94, 93, 90, 88, 87, 86],
-    components: { jn: 90, on: 85, yn: 0 },
+    components: { jn: 36, on: 17, yn: 35 },
     diagnostic: 'in_progress',
   },
   {
-    id: 's7', name: "G'aniyev Otabek", group: 'DI-21', hemis: 74, computed: 73, gap: 'stable', reason: "Signal yo'q", signals: [],
+    id: 's7', name: "G'aniyev Otabek", group: 'KI_24-07', hemis: 74, computed: 73, gap: 'stable', reason: "Signal yo'q", signals: [],
     trend: [73, 74, 74, 75, 74, 73, 74, 74, 75, 74, 74, 74], attendance: [90, 92, 91, 90, 92, 91, 90, 92, 91, 90, 91, 92],
-    components: { jn: 76, on: 72, yn: 0 },
+    components: { jn: 30, on: 14, yn: 30 },
   },
   {
-    id: 's8', name: 'Sobirova Kamola', group: 'DI-22', hemis: 83, computed: 84, verified: 86, gap: 'stable', reason: "Signal yo'q", signals: [],
+    id: 's8', name: 'Sobirova Kamola', group: 'KI_24-08', hemis: 83, computed: 84, verified: 86, gap: 'stable', reason: "Signal yo'q", signals: [],
     trend: [82, 83, 83, 84, 83, 83, 84, 83, 84, 83, 83, 83], attendance: [97, 96, 98, 97, 96, 97, 98, 96, 97, 97, 96, 97],
-    components: { jn: 85, on: 81, yn: 0 }, diagnostic: 'done',
+    components: { jn: 34, on: 16, yn: 33 }, diagnostic: 'done',
   },
   {
-    id: 's9', name: 'Nazarov Ulug\'bek', group: 'DI-21', hemis: 55, computed: 52, gap: 'stable', reason: "Signal yo'q", signals: [],
+    id: 's9', name: 'Nazarov Ulug\'bek', group: 'KI_24-07', hemis: 55, computed: 52, gap: 'stable', reason: "Signal yo'q", signals: [],
     trend: [56, 55, 54, 55, 56, 55, 54, 55, 55, 56, 55, 55], attendance: [78, 80, 76, 79, 77, 80, 78, 76, 79, 78, 77, 79],
-    components: { jn: 58, on: 52, yn: 0 },
+    components: { jn: 23, on: 10, yn: 22 },
   },
   {
-    id: 's10', name: 'Qodirova Shahnoza', group: 'DI-22', hemis: 67, computed: 69, gap: 'stable', reason: "Signal yo'q", signals: [],
+    id: 's10', name: 'Qodirova Shahnoza', group: 'KI_24-08', hemis: 68, computed: 69, gap: 'stable', reason: "Signal yo'q", signals: [],
     trend: [66, 67, 68, 67, 66, 67, 68, 67, 67, 68, 67, 67], attendance: [88, 90, 89, 88, 90, 89, 88, 90, 89, 88, 89, 90],
-    components: { jn: 70, on: 65, yn: 0 },
+    components: { jn: 28, on: 13, yn: 27 },
   },
 ]
 
@@ -199,10 +199,10 @@ export interface Teacher {
 
 export const teachers: Teacher[] = [
   { id: 'r1', name: 'R. Hamidov', subject: 'Dasturlash asoslari', style: 'lenient', leniencyZ: 1.6, avgDelta: 9.2, jnYnGap: 21, spread: 6.1, accuracy: 0.41, sample: 52, flags: ['JN shishiriladi', 'Bir xil baho'] },
-  { id: 'r2', name: 'D. Ergasheva', subject: 'Oliy matematika', style: 'strict', leniencyZ: -1.4, avgDelta: -11.3, jnYnGap: 3, spread: 14.8, accuracy: 0.78, sample: 54, flags: [] },
-  { id: 'r3', name: 'A. Mirzayev', subject: 'Fizika', style: 'balanced', leniencyZ: 0.2, avgDelta: 1.4, jnYnGap: 6, spread: 12.3, accuracy: 0.72, sample: 49, flags: [] },
-  { id: 'r4', name: 'N. Qosimova', subject: 'Ingliz tili', style: 'balanced', leniencyZ: -0.4, avgDelta: -2.6, jnYnGap: 5, spread: 11.1, accuracy: 0.69, sample: 51, flags: [] },
-  { id: 'r5', name: 'S. Toshpulatov', subject: "Ma'lumotlar bazasi", style: null, leniencyZ: 0.9, avgDelta: 5.8, jnYnGap: 9, spread: 9.7, accuracy: null, sample: 11, flags: ["Ma'lumot yetarli emas"] },
+  { id: 'r2', name: 'D. Ergasheva', subject: 'Diskret tuzilmalar', style: 'strict', leniencyZ: -1.4, avgDelta: -11.3, jnYnGap: 3, spread: 14.8, accuracy: 0.78, sample: 54, flags: [] },
+  { id: 'r3', name: 'A. Mirzayev', subject: 'Elektronika va sxemotexnika', style: 'balanced', leniencyZ: 0.2, avgDelta: 1.4, jnYnGap: 6, spread: 12.3, accuracy: 0.72, sample: 49, flags: [] },
+  { id: 'r4', name: 'N. Qosimova', subject: 'Xorijiy til', style: 'balanced', leniencyZ: -0.4, avgDelta: -2.6, jnYnGap: 5, spread: 11.1, accuracy: 0.69, sample: 51, flags: [] },
+  { id: 'r5', name: 'S. Toshpulatov', subject: "Ma'lumotlar bazasini boshqarish tizimlari", style: null, leniencyZ: 0.9, avgDelta: 5.8, jnYnGap: 9, spread: 9.7, accuracy: null, sample: 11, flags: ["Ma'lumot yetarli emas"] },
 ]
 
 export interface QuestionTurn {
@@ -265,7 +265,7 @@ export const sampleResult = {
   practice: 77,
   rootGap: { topic: "Lug'atlar", blocks: 'Fayllar bilan ishlash' },
   explanation:
-    "HEMIS bahosi past, chunki umumiy ballga Oliy matematika (qattiqqo'l baholovchi, −11) va gumanitar fanlar kuchli ta'sir qilgan. Intervyuda talaba dasturlash mavzularini o'z so'zi bilan, misollar bilan tushuntirdi: 9 mavzudan 6 tasi tasdiqlandi. Asosiy bo'shliq — Lug'atlar: talaba kalit-qiymat tuzilmasini bilmaydi va bu Fayllar mavzusini ham qiyinlashtiradi.",
+    "HEMIS bahosi past, chunki umumiy ballga Diskret tuzilmalar (qattiqqo'l baholovchi, −11) va gumanitar fanlar kuchli ta'sir qilgan. Intervyuda talaba dasturlash mavzularini o'z so'zi bilan, misollar bilan tushuntirdi: 9 mavzudan 6 tasi tasdiqlandi. Asosiy bo'shliq — Lug'atlar: talaba kalit-qiymat tuzilmasini bilmaydi va bu Fayllar mavzusini ham qiyinlashtiradi.",
   plan: [
     { topic: "Lug'atlar", why: "Ildiz bo'shliq: Fayllar mavzusi shunga tayanadi", how: "Kalit-qiymat tuzilmasi bo'yicha 5 ta amaliy mashq, kurator bilan 1 suhbat", weeks: 1 },
     { topic: 'Rekursiya', why: "Qisman: to'xtash sharti tushunilmagan", how: "To'xtash sharti bilan 3 ta masala, qadamma-qadam chaqiruvlar jadvalini chizish", weeks: 1 },
