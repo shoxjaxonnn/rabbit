@@ -1,0 +1,15 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# deps / builds
+node_modules/
+dist/
+*.log
+
+# local tooling
+~/
+.claude/settings.local.json
+.DS_Store
