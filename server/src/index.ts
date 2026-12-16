@@ -16,7 +16,7 @@ type Handler = (req: Request, res: Response) => Promise<unknown>
 const route = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next)
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, claude: !!env.claudeKey, voicelab: !!env.voicelabKey, db: store.mode })
+  res.json({ ok: true, claude: !!env.claudeKey, stt: !!env.elevenKey, db: store.mode })
 })
 
 // Speech-to-text: browser sends a WAV blob as multipart field "audio".

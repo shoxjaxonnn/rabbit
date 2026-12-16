@@ -5,6 +5,7 @@ import { Button, MasteryPill, cx } from '../components/ui'
 import { students, subject } from '../data/mock'
 import { api, type EvaluatedTurn, type Question, type StoredResult } from '../lib/api'
 import { Recorder } from '../lib/recorder'
+import { syncLive } from '../lib/live'
 
 type Phase = 'loading' | 'idle' | 'recording' | 'transcribing' | 'transcript' | 'evaluating' | 'finishing' | 'done'
 
@@ -129,6 +130,7 @@ export default function Interview() {
     try {
       const r = await api.finish(ME.id, ME.hemis, hist, practice ? 'practice' : 'official')
       setSaved(r)
+      void syncLive()
       setPhase('done')
     } catch (e) {
       fail((e as Error).message, () => void finish(hist))

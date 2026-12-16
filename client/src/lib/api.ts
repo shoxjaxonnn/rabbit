@@ -37,7 +37,7 @@ export interface StoredResult { id: string; studentId: string; subject: string; 
 
 // ---------- endpoints ----------
 export const api = {
-  health: () => call<{ ok: boolean; claude: boolean; voicelab: boolean; db: string }>('/api/health'),
+  health: () => call<{ ok: boolean; claude: boolean; stt: boolean; db: string }>('/api/health'),
 
   stt: (wav: Blob, language = 'uz') => {
     const form = new FormData()

@@ -1,4 +1,5 @@
 import { Bell, BookOpen, Building2, GraduationCap } from 'lucide-react'
+import { syncLive } from '../lib/live'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import gsap from 'gsap'
@@ -78,6 +79,8 @@ export default function StaffLayout() {
   const isDean = pathname.startsWith('/staff')
   const nav = useNavigate()
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  // refresh for the next page view (page components read the shared student objects on mount)
+  useEffect(() => { void syncLive() }, [pathname])
   const mainRef = useRef<HTMLElement>(null)
   useReveal(mainRef, [pathname])
   return (
