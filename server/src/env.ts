@@ -8,7 +8,8 @@ config({ path: path.resolve(here, '../../.env') })
 
 export const env = {
   claudeKey: process.env.CLAUDE_LLM_API ?? '',
-  voicelabKey: process.env.VOICELAB_API ?? '',
+  // prefer a vlk_ key (api.voicelab.uz); VLK is accepted as an alias
+  voicelabKey: [process.env.VOICELAB_API, process.env.VLK].find((k) => k?.startsWith('vlk_')) ?? process.env.VOICELAB_API ?? '',
   databaseUrl: process.env.DATABASE_URL ?? '',
   port: Number(process.env.PORT ?? 8787),
 }
