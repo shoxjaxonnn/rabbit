@@ -15,6 +15,9 @@ export const EvaluatedTurn = z.object({
   answer: z.string(),
   verdict: Verdict,
   scores: z.array(z.object({ label: z.string(), score: z.number(), quote: z.string() })),
+  // stored recording of the spoken answer (answer_audio.id); absent for typed answers
+  audioId: z.string().optional(),
+  feedback: z.string().optional(),
 })
 export type EvaluatedTurn = z.infer<typeof EvaluatedTurn>
 

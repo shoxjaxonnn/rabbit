@@ -96,7 +96,7 @@ export default function StudentResult() {
       <Card title="Shaxsiy reja">
         <ol className="flex flex-col gap-4">
           {sampleResult.plan.map((p, i) => (
-            <li key={p.topic} className="flex gap-3">
+            <li key={`${i}-${p.topic}`} className="flex gap-3">
               <span className="tnum flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-semibold text-accent">{i + 1}</span>
               <div>
                 <div className="text-[14.5px] font-medium text-ink">{p.topic} <span className="tnum font-normal text-ink-3">· {p.weeks} hafta</span></div>

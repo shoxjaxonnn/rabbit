@@ -20,11 +20,15 @@ interface Store {
   save(r: Omit<StoredResult, 'id' | 'createdAt'>): Promise<StoredResult>
   get(id: string): Promise<StoredResult | null>
   latest(studentId: string, kind?: StoredResult['kind']): Promise<StoredResult | null>
+  list(kind?: StoredResult['kind'], limit?: number): Promise<StoredResult[]>
+  saveAudio(data: Buffer, mime: string): Promise<string>
+  getAudio(id: string): Promise<{ data: Buffer; mime: string } | null>
   mode: 'postgres' | 'memory'
 }
 
 function memoryStore(): Store {
   const rows: StoredResult[] = []
+  const audio: { data: Buffer; mime: string }[] = []
   return {
     mode: 'memory',
     async init() {},
@@ -37,6 +41,14 @@ function memoryStore(): Store {
     async latest(studentId, kind) {
       return [...rows].reverse().find((r) => r.studentId === studentId && (!kind || r.kind === kind)) ?? null
     },
+    async list(kind, limit = 50) {
+      return [...rows].reverse().filter((r) => !kind || r.kind === kind).slice(0, limit)
+    },
+    async saveAudio(data, mime) {
+      audio.push({ data, mime })
+      return String(audio.length)
+    },
+    async getAudio(id) { return audio[Number(id) - 1] ?? null },
   }
 }
 
@@ -65,6 +77,12 @@ function pgStore(url: string): Store {
           created_at timestamptz not null default now()
         );
         create index if not exists diagnostic_results_student on diagnostic_results (student_id, created_at desc);
+        create table if not exists answer_audio (
+          id serial primary key,
+          mime text not null,
+          data bytea not null,
+          created_at timestamptz not null default now()
+        );
       `)
     },
     async save(r) {
@@ -84,6 +102,21 @@ function pgStore(url: string): Store {
         kind ? [studentId, kind] : [studentId],
       )
       return rows[0] ? map(rows[0]) : null
+    },
+    async list(kind, limit = 50) {
+      const { rows } = await pool.query(
+        `select * from diagnostic_results ${kind ? 'where kind = $2' : ''} order by created_at desc limit $1`,
+        kind ? [limit, kind] : [limit],
+      )
+      return rows.map(map)
+    },
+    async saveAudio(data, mime) {
+      const { rows } = await pool.query('insert into answer_audio (mime, data) values ($1, $2) returning id', [mime, data])
+      return String(rows[0].id)
+    },
+    async getAudio(id) {
+      const { rows } = await pool.query('select mime, data from answer_audio where id = $1', [Number(id)])
+      return rows[0] ? { data: rows[0].data as Buffer, mime: rows[0].mime as string } : null
     },
   }
 }

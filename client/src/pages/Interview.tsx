@@ -90,7 +90,7 @@ export default function Interview() {
     }
   }
 
-  const answer = async (text: string) => {
+  const answer = async (text: string, audioId: string | null = null) => {
     const q = current.current
     if (!q || !text.trim()) return listen()
     push({ who: 'me', text })
@@ -99,7 +99,7 @@ export default function Interview() {
     try {
       const r = await api.turn(history.current, pending, { maxQuestions: total, focusTopic })
       const ev = r.evaluation ?? { verdict: 'partial' as const, scores: [], feedback: '' }
-      const turn: EvaluatedTurn = { ...pending, verdict: ev.verdict, scores: ev.scores, feedback: ev.feedback, note: q.note }
+      const turn: EvaluatedTurn = { ...pending, verdict: ev.verdict, scores: ev.scores, feedback: ev.feedback, note: q.note, audioId }
       history.current = [...history.current, turn]
       setError(null)
       setAnswered(history.current.length)
@@ -117,10 +117,10 @@ export default function Interview() {
     if (busy.current) return
     hold('transcribing')
     try {
-      const { transcript } = await api.stt(wav)
+      const { transcript, audioId } = await api.stt(wav)
       if (!transcript) { listen(); return }
       setError(null)
-      await answer(transcript)
+      await answer(transcript, audioId)
     } catch (e) {
       setError(`${(e as Error).message}. Klaviatura orqali yozishingiz mumkin.`)
       listen()

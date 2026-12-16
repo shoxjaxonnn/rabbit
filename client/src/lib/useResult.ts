@@ -15,7 +15,7 @@ export function useResultData(studentId: string, id?: string | null) {
 
   useEffect(() => {
     let alive = true
-    const req = id ? fetch(`/api/results/${id}`).then((r) => (r.ok ? r.json() : null)) : api.latest(studentId, 'official')
+    const req = id && /^\d+$/.test(id) ? fetch(`/api/results/${id}`).then((r) => (r.ok ? r.json() : null)) : api.latest(studentId, 'official')
     req.then((r: StoredResult | null) => { if (alive) setStored(r) })
       .catch(() => { if (alive) setStored(null) })
       .finally(() => { if (alive) setLoading(false) })
@@ -49,7 +49,7 @@ export function useResultData(studentId: string, id?: string | null) {
     },
     sampleInterview: stored.history.map<QuestionTurn>((h) => ({
       topic: h.topic, kind: h.kind, question: h.question, transcript: h.answer, verdict: h.verdict,
-      scores: h.scores, note: h.note ?? undefined,
+      scores: h.scores, note: h.note ?? undefined, audioId: h.audioId ?? undefined, feedback: h.feedback,
     })),
   }
 }

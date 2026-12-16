@@ -27,9 +27,13 @@ app.post('/api/stt', upload.single('audio'), route(async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Audio yuborilmadi' })
   const lang = z.enum(['uz', 'ru', 'en']).catch('uz').parse(req.body?.language)
   const t0 = Date.now()
-  const out = await transcribe(req.file.buffer, req.file.mimetype, lang)
+  // keep the recording so staff can listen to the answer later; storage failure must not block STT
+  const [out, audioId] = await Promise.all([
+    transcribe(req.file.buffer, req.file.mimetype, lang),
+    store.saveAudio(req.file.buffer, req.file.mimetype || 'audio/wav').catch((e) => { console.error('[audio]', e.message); return null }),
+  ])
   console.log(`[stt] ${req.file.size}B → ${out.transcript.length} chars in ${Date.now() - t0}ms`)
-  res.json(out)
+  res.json({ ...out, audioId })
 }))
 
 const TurnBody = z.object({
@@ -67,6 +71,17 @@ app.get('/api/results/latest', route(async (req, res) => {
   const studentId = String(req.query.student ?? '')
   const kind = req.query.kind === 'practice' ? 'practice' : req.query.kind === 'official' ? 'official' : undefined
   res.json(await store.latest(studentId, kind))
+}))
+app.get('/api/results', route(async (req, res) => {
+  const kind = req.query.kind === 'practice' ? 'practice' : req.query.kind === 'official' ? 'official' : undefined
+  res.json(await store.list(kind, 50))
+}))
+app.get('/api/audio/:id', route(async (req, res) => {
+  const a = await store.getAudio(String(req.params.id))
+  if (!a) return res.status(404).json({ error: 'Audio topilmadi' })
+  res.setHeader('content-type', a.mime)
+  res.setHeader('cache-control', 'private, max-age=86400')
+  res.send(a.data)
 }))
 app.get('/api/results/:id', route(async (req, res) => {
   const r = await store.get(String(req.params.id))

@@ -1,6 +1,6 @@
 import { Check, ChevronRight, Download, GitBranch, Pencil, RefreshCw, Send, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { Button, Card, Delta, MasteryPill, cx } from '../components/ui'
 import { students, topics } from '../data/mock'
 import { useResultData } from '../lib/useResult'
@@ -25,7 +25,8 @@ function ScoreBar({ label, score, quote }: { label: string; score: number; quote
 }
 
 export default function Result() {
-  const { sampleResult, sampleInterview, grid, live } = useResultData('s2')
+  const { id } = useParams()
+  const { sampleResult, sampleInterview, grid, live } = useResultData('s2', id)
   const student = students.find((s) => s.id === sampleResult.studentId) ?? students[1]
   const [sent, setSent] = useState(false)
   const diff = sampleResult.verified - sampleResult.hemis
@@ -117,7 +118,14 @@ export default function Result() {
                     <span className="ml-auto"><MasteryPill m={q.verdict} /></span>
                   </div>
                   <p className="text-[13.5px] font-medium text-ink">{q.question}</p>
-                  <p className="rounded-lg bg-ground px-3 py-2.5 text-[13px] leading-relaxed text-ink-2">{q.transcript}</p>
+                  {q.audioId && (
+                    <audio controls preload="none" src={`/api/audio/${q.audioId}`} className="h-9 w-full" aria-label={`${q.topic} — talaba ovozi`} />
+                  )}
+                  <p className="rounded-lg bg-ground px-3 py-2.5 text-[13px] leading-relaxed text-ink-2">
+                    <span className="mr-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-ink-3">{q.audioId ? 'Transkript' : 'Yozma javob'}</span>
+                    {q.transcript}
+                  </p>
+                  {q.feedback && <p className="text-[12.5px] leading-relaxed text-ink-3">AI izohi: {q.feedback}</p>}
                   <div className="flex flex-col gap-2">
                     {q.scores.map((s) => <ScoreBar key={s.label} {...s} />)}
                   </div>
@@ -144,7 +152,7 @@ export default function Result() {
       >
         <ol className="flex flex-col gap-3">
           {sampleResult.plan.map((p, i) => (
-            <li key={p.topic} className="flex gap-3 rounded-lg border border-line-soft px-4 py-3">
+            <li key={`${i}-${p.topic}`} className="flex gap-3 rounded-lg border border-line-soft px-4 py-3">
               <span className="tnum flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent">{i + 1}</span>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">

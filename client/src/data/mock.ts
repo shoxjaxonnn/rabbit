@@ -43,6 +43,7 @@ export interface Student {
   attendance: number[] // weekly %, 12 weeks
   components: { jn: number; on: number; yn: number } // HEMIS ballari: JN /40, ON /20, YN /40
   diagnostic?: 'assigned' | 'in_progress' | 'done'
+  resultId?: string // latest real diagnostic (set from the backend)
 }
 
 export const students: Student[] = [
@@ -213,6 +214,8 @@ export interface QuestionTurn {
   verdict: Mastery
   scores: { label: string; score: number; quote: string }[]
   note?: string
+  audioId?: string
+  feedback?: string
 }
 
 export const sampleInterview: QuestionTurn[] = [

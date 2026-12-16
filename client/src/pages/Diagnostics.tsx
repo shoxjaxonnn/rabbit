@@ -1,5 +1,7 @@
 import { BellRing, Check, ClipboardList } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Mic } from 'lucide-react'
+import { api, type StoredResult } from '../lib/api'
 import { useNavigate } from 'react-router-dom'
 import { Button, Card, Kpi, PageHeader, cx } from '../components/ui'
 import { students } from '../data/mock'
@@ -32,9 +34,14 @@ const extra: Row[] = [
 
 const all: Row[] = [...fromStudents, ...extra]
 
+const MONTHS = ['yan', 'fev', 'mar', 'apr', 'may', 'iyun', 'iyul', 'avg', 'sen', 'okt', 'noy', 'dek']
+const fmtWhen = (iso: string) => { const d = new Date(iso); return `${d.getDate()}-${MONTHS[d.getMonth()]}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
+
 export default function Diagnostics() {
   const nav = useNavigate()
   const [sent, setSent] = useState<Record<string, boolean>>({})
+  const [real, setReal] = useState<StoredResult[] | null>(null)
+  useEffect(() => { api.list().then(setReal).catch(() => setReal([])) }, [])
 
   return (
     <div className="flex flex-col gap-6">
@@ -46,6 +53,51 @@ export default function Diagnostics() {
         <Kpi label="Yakunlangan" value={12} />
         <Kpi label="O'rtacha davomiyligi" value={<>9 <span className="text-[16px] font-medium text-ink-3">daq</span></>} />
       </div>
+
+      <Card
+        pad={false}
+        title="AI intervyu natijalari (bazadan)"
+        action={<span className="text-[12px] text-ink-3">{real === null ? 'Yuklanmoqda…' : `${real.length} ta natija`}</span>}
+      >
+        {real && real.length === 0 ? (
+          <p className="px-5 py-6 text-[13.5px] text-ink-3">Hali birorta talaba intervyudan o'tmagan.</p>
+        ) : (
+          <table className="w-full text-[13.5px]">
+            <thead>
+              <tr className="border-b border-line-soft bg-ground/70 text-left text-[12.5px] text-ink-2">
+                <th className="py-2.5 pl-5 font-semibold">Talaba</th>
+                <th className="py-2.5 font-semibold">Turi</th>
+                <th className="py-2.5 font-semibold">Sana</th>
+                <th className="py-2.5 font-semibold">HEMIS</th>
+                <th className="py-2.5 font-semibold">Tasdiqlangan</th>
+                <th className="py-2.5 font-semibold">Javoblar</th>
+                <th className="py-2.5 pr-5" />
+              </tr>
+            </thead>
+            <tbody>
+              {(real ?? []).map((r) => {
+                const st = students.find((x) => x.id === r.studentId)
+                const voiced = r.history.filter((h) => h.audioId).length
+                return (
+                  <tr key={r.id} className="border-b border-line-soft last:border-0">
+                    <td className="py-3 pl-5 font-medium text-ink">{st?.name ?? r.studentId}</td>
+                    <td className="py-3 text-ink-2">{r.kind === 'official' ? 'Rasmiy' : 'Mashq'}</td>
+                    <td className="tnum py-3 text-ink-2">{fmtWhen(r.createdAt)}</td>
+                    <td className="tnum py-3 text-ink-2">{r.result.hemis ?? '—'}</td>
+                    <td className="tnum py-3 font-semibold text-verified">{r.result.verified}</td>
+                    <td className="py-3 text-ink-2">
+                      {r.history.length} ta{voiced > 0 && <span className="ml-2 inline-flex items-center gap-1 text-[12px] text-accent"><Mic size={12} /> {voiced} ovozli</span>}
+                    </td>
+                    <td className="py-3 pr-5 text-right">
+                      <Button size="sm" variant="secondary" onClick={() => nav(`/staff/results/${r.id}`)}><ClipboardList size={14} /> Natija</Button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </Card>
 
       <Card pad={false} title="Barcha diagnostikalar" action={<span className="text-[12px] text-ink-3">{all.length} ta yozuv</span>}>
         <table className="w-full text-[13.5px]">

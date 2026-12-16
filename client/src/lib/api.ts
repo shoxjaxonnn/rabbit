@@ -23,7 +23,7 @@ export type Kind = 'theory' | 'practice'
 export type Verdict = 'mastered' | 'partial' | 'gap'
 export interface Score { label: string; score: number; quote: string }
 export interface Question { topic: string; kind: Kind; question: string; note: string | null }
-export interface EvaluatedTurn { topic: string; kind: Kind; question: string; answer: string; verdict: Verdict; scores: Score[]; feedback?: string; note?: string | null }
+export interface EvaluatedTurn { topic: string; kind: Kind; question: string; answer: string; verdict: Verdict; scores: Score[]; feedback?: string; note?: string | null; audioId?: string | null }
 export interface TurnResponse { evaluation: { verdict: Verdict; scores: Score[]; feedback: string } | null; next: Question | null }
 export interface PlanItem { topic: string; why: string; how: string; weeks: number }
 export interface DiagnosticResult {
@@ -43,7 +43,7 @@ export const api = {
     const form = new FormData()
     form.append('audio', wav, 'answer.wav')
     form.append('language', language)
-    return call<{ transcript: string; duration: number | null }>('/api/stt', { method: 'POST', body: form })
+    return call<{ transcript: string; duration: number | null; audioId: string | null }>('/api/stt', { method: 'POST', body: form })
   },
 
   turn: (history: EvaluatedTurn[], pending: Omit<EvaluatedTurn, 'verdict' | 'scores'> | null, opts: { maxQuestions: number; focusTopic?: string | null }) =>
@@ -59,8 +59,10 @@ export const api = {
   finish: (studentId: string, hemis: number | null, history: EvaluatedTurn[], kind: 'official' | 'practice') =>
     post<StoredResult>('/api/interview/finish', {
       studentId, subject: subject.name, kind, hemis, topics: syllabus,
-      history: history.map(({ topic, kind: k, question, answer, verdict, scores }) => ({ topic, kind: k, question, answer, verdict, scores })),
+      history: history.map(({ topic, kind: k, question, answer, verdict, scores, feedback, audioId }) => ({ topic, kind: k, question, answer, verdict, scores, feedback, ...(audioId ? { audioId } : {}) })),
     }),
+
+  list: (kind?: 'official' | 'practice') => call<StoredResult[]>(`/api/results${kind ? `?kind=${kind}` : ''}`),
 
   latest: (studentId: string, kind?: 'official' | 'practice') =>
     call<StoredResult | null>(`/api/results/latest?student=${encodeURIComponent(studentId)}${kind ? `&kind=${kind}` : ''}`),

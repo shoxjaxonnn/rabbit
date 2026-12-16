@@ -164,7 +164,7 @@ export default function Dashboard() {
                   <td className="max-w-[260px] py-3.5 pr-4 text-[13px] leading-snug text-ink-2">{s.reason}</td>
                   <td className="py-3.5" onClick={(e) => e.stopPropagation()}>
                     {done ? (
-                      <button onClick={() => nav('/staff/results/r1')} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-verified/30 bg-verified-soft px-3 text-[13px] font-semibold text-verified hover:border-verified/60">
+                      <button onClick={() => nav(`/staff/results/${s.resultId ?? 'latest'}`)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-verified/30 bg-verified-soft px-3 text-[13px] font-semibold text-verified hover:border-verified/60">
                         <Check size={15} /> Natijani ko'rish
                       </button>
                     ) : isAssigned ? (

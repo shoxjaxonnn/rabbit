@@ -109,7 +109,7 @@ export default function StudentProfile() {
               </Button>
             )}
             {s.diagnostic === 'done' && (
-              <Button variant="secondary" className={FOCUS} onClick={() => nav('/staff/results/r1')}>Natijani ko'rish</Button>
+              <Button variant="secondary" className={FOCUS} onClick={() => nav(`/staff/results/${s.resultId ?? 'latest'}`)}>Natijani ko'rish</Button>
             )}
           </div>
         </div>

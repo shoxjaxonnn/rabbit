@@ -101472,6 +101472,7 @@ var esm_default = import_lib.default;
 // src/db.ts
 function memoryStore() {
   const rows = [];
+  const audio = [];
   return {
     mode: "memory",
     async init() {
@@ -101486,6 +101487,16 @@ function memoryStore() {
     },
     async latest(studentId, kind) {
       return [...rows].reverse().find((r) => r.studentId === studentId && (!kind || r.kind === kind)) ?? null;
+    },
+    async list(kind, limit2 = 50) {
+      return [...rows].reverse().filter((r) => !kind || r.kind === kind).slice(0, limit2);
+    },
+    async saveAudio(data, mime) {
+      audio.push({ data, mime });
+      return String(audio.length);
+    },
+    async getAudio(id) {
+      return audio[Number(id) - 1] ?? null;
     }
   };
 }
@@ -101514,6 +101525,12 @@ function pgStore(url2) {
           created_at timestamptz not null default now()
         );
         create index if not exists diagnostic_results_student on diagnostic_results (student_id, created_at desc);
+        create table if not exists answer_audio (
+          id serial primary key,
+          mime text not null,
+          data bytea not null,
+          created_at timestamptz not null default now()
+        );
       `);
     },
     async save(r) {
@@ -101533,6 +101550,21 @@ function pgStore(url2) {
         kind ? [studentId, kind] : [studentId]
       );
       return rows[0] ? map2(rows[0]) : null;
+    },
+    async list(kind, limit2 = 50) {
+      const { rows } = await pool.query(
+        `select * from diagnostic_results ${kind ? "where kind = $2" : ""} order by created_at desc limit $1`,
+        kind ? [limit2, kind] : [limit2]
+      );
+      return rows.map(map2);
+    },
+    async saveAudio(data, mime) {
+      const { rows } = await pool.query("insert into answer_audio (mime, data) values ($1, $2) returning id", [mime, data]);
+      return String(rows[0].id);
+    },
+    async getAudio(id) {
+      const { rows } = await pool.query("select mime, data from answer_audio where id = $1", [Number(id)]);
+      return rows[0] ? { data: rows[0].data, mime: rows[0].mime } : null;
     }
   };
 }
@@ -101563,7 +101595,10 @@ var EvaluatedTurn = external_exports.object({
   question: external_exports.string(),
   answer: external_exports.string(),
   verdict: Verdict,
-  scores: external_exports.array(external_exports.object({ label: external_exports.string(), score: external_exports.number(), quote: external_exports.string() }))
+  scores: external_exports.array(external_exports.object({ label: external_exports.string(), score: external_exports.number(), quote: external_exports.string() })),
+  // stored recording of the spoken answer (answer_audio.id); absent for typed answers
+  audioId: external_exports.string().optional(),
+  feedback: external_exports.string().optional()
 });
 var SYSTEM_BASE = `Siz "Tasdiq" platformasining diagnostika suhbatdoshisiz. Universitet talabasining bilimini
 o'zbek tilida (lotin yozuvi) og'zaki intervyu orqali tekshirasiz. Talaba javobini ovoz bilan aytadi, matn STT orqali keladi \u2014
@@ -101723,9 +101758,15 @@ app.post("/api/stt", upload.single("audio"), route(async (req, res) => {
   if (!req.file) return res.status(400).json({ error: "Audio yuborilmadi" });
   const lang = external_exports.enum(["uz", "ru", "en"]).catch("uz").parse(req.body?.language);
   const t0 = Date.now();
-  const out = await transcribe(req.file.buffer, req.file.mimetype, lang);
+  const [out, audioId] = await Promise.all([
+    transcribe(req.file.buffer, req.file.mimetype, lang),
+    store.saveAudio(req.file.buffer, req.file.mimetype || "audio/wav").catch((e) => {
+      console.error("[audio]", e.message);
+      return null;
+    })
+  ]);
   console.log(`[stt] ${req.file.size}B \u2192 ${out.transcript.length} chars in ${Date.now() - t0}ms`);
-  res.json(out);
+  res.json({ ...out, audioId });
 }));
 var TurnBody = external_exports.object({
   subject: external_exports.string(),
@@ -101760,6 +101801,17 @@ app.get("/api/results/latest", route(async (req, res) => {
   const studentId = String(req.query.student ?? "");
   const kind = req.query.kind === "practice" ? "practice" : req.query.kind === "official" ? "official" : void 0;
   res.json(await store.latest(studentId, kind));
+}));
+app.get("/api/results", route(async (req, res) => {
+  const kind = req.query.kind === "practice" ? "practice" : req.query.kind === "official" ? "official" : void 0;
+  res.json(await store.list(kind, 50));
+}));
+app.get("/api/audio/:id", route(async (req, res) => {
+  const a = await store.getAudio(String(req.params.id));
+  if (!a) return res.status(404).json({ error: "Audio topilmadi" });
+  res.setHeader("content-type", a.mime);
+  res.setHeader("cache-control", "private, max-age=86400");
+  res.send(a.data);
 }));
 app.get("/api/results/:id", route(async (req, res) => {
   const r = await store.get(String(req.params.id));
