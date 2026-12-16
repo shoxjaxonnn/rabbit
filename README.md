@@ -28,3 +28,9 @@ npm --prefix client run dev # http://localhost:5173 (/api → 8787)
 | `GET /api/results/latest?student=` · `GET /api/results/:id` | saqlangan natijalar |
 | `POST /api/assistant` | dekanat/o'qituvchi uchun AI yordamchi |
 | `POST /api/syllabus/parse` | sillabus matni → mavzular grafi va savollar |
+
+## Vercel
+
+Frontend `client/dist` dan statik beriladi, backend `api/index.mjs` serverless funksiyasi.
+Server kodi o'zgarsa bundle'ni qayta yig'ing: `npm --prefix server run build:vercel`.
+Vercel Environment Variables: `CLAUDE_LLM_API`, `ELEVEN_LABS`, `DATABASE_URL` (hosted Postgres).
